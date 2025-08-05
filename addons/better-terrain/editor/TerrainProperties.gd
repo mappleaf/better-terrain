@@ -25,6 +25,10 @@ var terrain_type : int:
 		_on_type_option_item_selected(value)
 	get: return %TypeOption.selected
 
+var terrain_priority : int:
+	set(value): $GridContainer/PriorityBox.value = value
+	get: return $GridContainer/PriorityBox.value as int
+
 var terrain_categories : Array: set = set_categories, get = get_categories
 
 

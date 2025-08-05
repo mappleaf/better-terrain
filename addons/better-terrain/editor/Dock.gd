@@ -359,12 +359,13 @@ func _on_add_terrain_pressed() -> void:
 	popup.terrain_name = "New terrain"
 	popup.terrain_color = Color.from_hsv(randf(), 0.3 + 0.7 * randf(), 0.6 + 0.4 * randf())
 	popup.terrain_icon = ""
+	popup.terrain_priority = 0
 	popup.terrain_type = 0
 	EditorInterface.popup_dialog_centered(popup)
 	await popup.visibility_changed
 	if popup.accepted:
 		undo_manager.create_action("Add terrain type", UndoRedo.MERGE_DISABLE, tileset)
-		undo_manager.add_do_method(self, &"perform_add_terrain", popup.terrain_name, popup.terrain_color, popup.terrain_type, popup.terrain_categories, {path = popup.terrain_icon})
+		undo_manager.add_do_method(self, &"perform_add_terrain", popup.terrain_name, popup.terrain_color, popup.terrain_type, popup.terrain_categories, {path = popup.terrain_icon}, popup.terrain_priority)
 		undo_manager.add_undo_method(self, &"perform_remove_terrain", terrain_list.get_child_count() - 1)
 		undo_manager.commit_action()
 	popup.queue_free()
@@ -389,6 +390,7 @@ func _on_edit_terrain_pressed() -> void:
 	popup.terrain_name = t.name
 	popup.terrain_type = t.type
 	popup.terrain_color = t.color
+	popup.terrain_priority = t.priority
 	if t.has("icon") and t.icon.has("path"):
 		popup.terrain_icon = t.icon.path
 	popup.terrain_categories = t.categories
@@ -489,8 +491,8 @@ func remove_terrain_entry(index: int):
 		child.update()
 
 
-func perform_add_terrain(name: String, color: Color, type: int, categories: Array, icon:Dictionary = {}) -> void:
-	if BetterTerrain.add_terrain(tileset, name, color, type, categories, icon):
+func perform_add_terrain(name: String, color: Color, type: int, categories: Array, icon:Dictionary = {}, priority: int = 0) -> void:
+	if BetterTerrain.add_terrain(tileset, name, color, type, categories, icon, priority):
 		var index = BetterTerrain.terrain_count(tileset) - 1
 		var terrain = BetterTerrain.get_terrain(tileset, index)
 		add_terrain_entry(terrain, index)

@@ -299,7 +299,15 @@ func _weighted_selection_seeded(choices: Array, coord: Vector2i, apply_empty_pro
 
 
 func _update_tile_tiles(tm: TileMapLayer, coord: Vector2i, types: Dictionary, cache: Array, apply_empty_probability: bool):
+	var ts_meta_terrains = _get_terrain_meta(tm.tile_set).terrains
 	var type = types[coord]
+	
+	#var label := Label.new()
+	#var popup := ConfirmationDialog.new()
+	#popup.confirmed.connect(popup.queue_free)
+	#popup.add_child(label)
+	#label.text = str(ts_meta.terrains[type][5])
+	#EditorInterface.popup_dialog_centered(popup)
 	
 	const reward := 3
 	var penalty := -2000 if apply_empty_probability else -10
@@ -309,13 +317,32 @@ func _update_tile_tiles(tm: TileMapLayer, coord: Vector2i, types: Dictionary, ca
 	for t in cache[type]:
 		var score := 0
 		for peering in t[3]:
-			score += reward if t[3][peering].has(types[tm.get_neighbor_cell(coord, peering)]) else penalty
+			var neighbor = types[tm.get_neighbor_cell(coord, peering)]
+			var priorities: Array = [
+				ts_meta_terrains[type][5],
+				ts_meta_terrains[neighbor][5]
+			]
+			
+			for c in ts_meta_terrains[neighbor][3]:
+				if not priorities.has(ts_meta_terrains[c][5]):
+					priorities.append(ts_meta_terrains[c][5])
+			
+			if ts_meta_terrains[type][5] < priorities.max():
+				score = -1000
+			score += reward if t[3][peering].has(neighbor) else penalty
 		
 		if score > best_score:
 			best_score = score
 			best = [t]
 		elif score == best_score:
 			best.append(t)
+	
+	var label := Label.new()
+	var popup := ConfirmationDialog.new()
+	popup.confirmed.connect(popup.queue_free)
+	popup.add_child(label)
+	label.text = str()
+	EditorInterface.popup_dialog_centered(popup)
 	
 	return _weighted_selection_seeded(best, coord, apply_empty_probability)
 
@@ -434,7 +461,7 @@ func get_terrain_categories(ts: TileSet) -> Array:
 ## [code]icon[/code] is a [Dictionary] with either a [code]path[/code] string pointing
 ## to a resource, or a [code]source_id[/code] [int] and a [code]coord[/code] [Vector2i].
 ## The former takes priority if both are present.
-func add_terrain(ts: TileSet, name: String, color: Color, type: int, categories: Array = [], icon: Dictionary = {}) -> bool:
+func add_terrain(ts: TileSet, name: String, color: Color, type: int, categories: Array = [], icon: Dictionary = {}, priority: int = 0) -> bool:
 	if !ts or name.is_empty() or type < 0 or type == TerrainType.DECORATION or type >= TerrainType.MAX:
 		return false
 	
@@ -450,7 +477,7 @@ func add_terrain(ts: TileSet, name: String, color: Color, type: int, categories:
 	if icon and not (icon.has("path") or (icon.has("source_id") and icon.has("coord"))):
 		return false
 	
-	ts_meta.terrains.push_back([name, color, type, categories, icon])
+	ts_meta.terrains.push_back([name, color, type, categories, icon, priority])
 	_set_terrain_meta(ts, ts_meta)
 	_purge_cache(ts)
 	return true
@@ -542,6 +569,14 @@ func get_terrain(ts: TileSet, index: int) -> Dictionary:
 		return {valid = false}
 	
 	var terrain := _get_cache_terrain(ts_meta, index)
+	
+	# var label := Label.new()
+	# var popup := ConfirmationDialog.new()
+	# popup.confirmed.connect(popup.queue_free)
+	# popup.add_child(label)
+	# label.text = str(terrain)
+	# EditorInterface.popup_dialog_centered(popup)
+	
 	return {
 		id = index,
 		name = terrain[0],
@@ -549,6 +584,7 @@ func get_terrain(ts: TileSet, index: int) -> Dictionary:
 		type = terrain[2],
 		categories = terrain[3].duplicate(),
 		icon = terrain[4].duplicate(),
+		priority = terrain[5],
 		valid = true
 	}
 
